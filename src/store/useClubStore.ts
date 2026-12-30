@@ -106,7 +106,19 @@ export interface LiveBroadcastMeta {
   venue: string;
   tickerText: string;
   showSocialBanner: boolean;
-  popupEvent: { id: number; title: string; sub: string; kind: 'four' | 'six' | 'wicket' } | null;
+  popupEvent: {
+    id: number;
+    title: string;
+    sub: string;
+    kind: 'four' | 'six' | 'wicket';
+    batterName?: string;
+    batterRuns?: number;
+    batterBalls?: number;
+    batterFours?: number;
+    batterSixes?: number;
+    dismissalText?: string;
+    fowText?: string;
+  } | null;
 }
 
 export interface LiveBundle {
@@ -507,11 +519,47 @@ export function useClubStore() {
       let popupEvent = bundle.meta.popupEvent;
       if (event.type === 'delivery') {
         if (event.is_wicket) {
+          const dId = event.dismissed_batter_id || bundle.state.striker_id;
+          const dBatter = res.state.batters[dId];
+          const bName = players.find((p) => p.id === dId)?.name || dId;
+          const bowlerName =
+            players.find((p) => p.id === bundle.state.current_bowler_id)?.name ||
+            bundle.state.current_bowler_id;
+          const fName = event.fielder_id
+            ? players.find((p) => p.id === event.fielder_id)?.name || event.fielder_id
+            : undefined;
+          const dType = event.dismissal_type || 'bowled';
+          const prettyDismissal =
+            dType === 'caught'
+              ? fName
+                ? `c ${fName} b ${bowlerName}`
+                : `c & b ${bowlerName}`
+              : dType === 'bowled'
+                ? `b ${bowlerName}`
+                : dType === 'lbw'
+                  ? `lbw b ${bowlerName}`
+                  : dType === 'stumped'
+                    ? `st ${fName || 'wk'} b ${bowlerName}`
+                    : dType === 'run_out'
+                      ? fName
+                        ? `run out (${fName})`
+                        : 'run out'
+                      : dType.replace(/_/g, ' ');
+
           popupEvent = {
             id: Date.now(),
             title: 'WICKET!',
-            sub: `${event.dismissal_type?.toUpperCase() || 'OUT'}`,
+            sub: `${dType.toUpperCase()}`,
             kind: 'wicket',
+            batterName: bName,
+            batterRuns: dBatter?.runs ?? 0,
+            batterBalls: dBatter?.balls_faced ?? 0,
+            batterFours: dBatter?.fours ?? 0,
+            batterSixes: dBatter?.sixes ?? 0,
+            dismissalText: prettyDismissal,
+            fowText: res.fow_added
+              ? `FOW: ${res.fow_added.wicket_number}-${res.fow_added.team_score} (${res.fow_added.over})`
+              : undefined,
           };
         } else if (event.is_boundary_six) {
           popupEvent = { id: Date.now(), title: 'SIX!', sub: 'MAXIMUM!', kind: 'six' };

@@ -54,7 +54,8 @@ export function OverlayPage({
   useEffect(() => {
     if (!meta.popupEvent) return;
     setVisiblePopupId(meta.popupEvent.id);
-    const t = setTimeout(() => setVisiblePopupId(null), 3400);
+    const ms = meta.popupEvent.kind === 'wicket' ? 5000 : 3400;
+    const t = setTimeout(() => setVisiblePopupId(null), ms);
     return () => clearTimeout(t);
   }, [meta.popupEvent]);
 
@@ -180,28 +181,24 @@ export function OverlayPage({
         </div>
       </div>
 
-      {/* Event Popup Burst */}
-      {meta.popupEvent && visiblePopupId === meta.popupEvent.id && (
-        <div
-          key={meta.popupEvent.id}
-          className="animate-event-burst pointer-events-none fixed left-1/2 top-1/3 z-50"
-        >
+      {/* Event Popup Burst (FOUR! / SIX! only; Wicket uses the Broadcast Dismissal Lower-Third) */}
+      {meta.popupEvent &&
+        visiblePopupId === meta.popupEvent.id &&
+        meta.popupEvent.kind !== 'wicket' && (
           <div
-            className={`hud-chamfer border-2 px-10 py-5 text-center shadow-2xl ${
-              meta.popupEvent.kind === 'wicket'
-                ? 'border-[#DFB44D] bg-gradient-to-br from-[#D61F26] to-[#7F1D1D]'
-                : 'border-white bg-gradient-to-br from-[#046A38] to-[#023E20]'
-            }`}
+            key={meta.popupEvent.id}
+            className="animate-event-burst pointer-events-none fixed left-1/2 top-1/3 z-50"
           >
-            <div className="font-display text-5xl font-black italic tracking-wider text-white drop-shadow">
-              {meta.popupEvent.title}
-            </div>
-            <div className="mt-1 font-display text-xs font-bold uppercase tracking-[0.25em] text-[#DFB44D]">
-              {meta.popupEvent.sub}
+            <div className="hud-chamfer border-2 border-white bg-gradient-to-br from-[#046A38] to-[#023E20] px-10 py-5 text-center shadow-2xl">
+              <div className="font-display text-5xl font-black italic tracking-wider text-white drop-shadow">
+                {meta.popupEvent.title}
+              </div>
+              <div className="mt-1 font-display text-xs font-bold uppercase tracking-[0.25em] text-[#DFB44D]">
+                {meta.popupEvent.sub}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
       {/* End-of-Match Summary Overlay Card (Logos + Result in the end) */}
       {state.status === 'COMPLETED' && state.result_text && (
@@ -248,8 +245,73 @@ export function OverlayPage({
         </div>
       )}
 
-      {/* Modern Broadcast Lower-Third Scorebug (Full width minus a few px left/right) */}
-      <div className="fixed bottom-2 left-3 right-3 z-40 select-none">
+      {/* Wicket Dismissal Lower-Third (replaces scorebug for 5s when a batter gets out) */}
+      {meta.popupEvent &&
+      visiblePopupId === meta.popupEvent.id &&
+      meta.popupEvent.kind === 'wicket' ? (
+        <div className="fixed bottom-2 left-3 right-3 z-50 select-none">
+          <div
+            className="relative flex h-[78px] items-stretch overflow-hidden shadow-[0_12px_36px_rgba(0,0,0,0.75)]"
+            style={{
+              background: 'linear-gradient(90deg, #035C30 0%, #078546 50%, #046B38 100%)',
+            }}
+          >
+            {/* Left Angled Accent Ribbons */}
+            <div className="flex shrink-0 items-stretch">
+              <div className="w-2.5 -skew-x-[18deg] bg-white" />
+              <div className="w-2 -skew-x-[18deg] bg-[#D61F26]" />
+              <div className="w-2 -skew-x-[18deg] bg-[#182642]" />
+            </div>
+
+            {/* Batting Team Crest */}
+            <div className="flex shrink-0 items-center px-3 sm:px-5">
+              {battingLogo ? (
+                <img
+                  src={battingLogo}
+                  alt={battingShort}
+                  className="h-14 w-14 shrink-0 object-contain drop-shadow"
+                />
+              ) : (
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/15 font-display text-sm font-black text-white">
+                  {battingShort}
+                </div>
+              )}
+            </div>
+
+            {/* Right Main Area: Top White/Silver Batter Bar + Bottom Green Dismissal Strip */}
+            <div className="flex min-w-0 flex-1 flex-col justify-between">
+              <div className="flex h-[42px] -skew-x-[18deg] items-center justify-between bg-gradient-to-b from-[#F8FAFC] to-[#E2E8F0] px-6 text-[#0F172A] shadow">
+                <div className="flex skew-x-[18deg] items-baseline gap-4">
+                  <span className="font-display text-lg font-black uppercase tracking-wide text-slate-950 sm:text-2xl">
+                    {meta.popupEvent.batterName || 'OUT'}
+                  </span>
+                  <span className="font-display text-xl font-black text-slate-950 sm:text-2xl">
+                    {meta.popupEvent.batterRuns ?? 0}
+                    <span className="ml-1 text-sm font-bold text-slate-600">
+                      {meta.popupEvent.batterBalls ?? 0}
+                    </span>
+                  </span>
+                </div>
+                <div className="hidden skew-x-[18deg] items-center gap-3 text-xs font-bold uppercase text-slate-600 sm:flex">
+                  <span>4s: {meta.popupEvent.batterFours ?? 0}</span>
+                  <span>6s: {meta.popupEvent.batterSixes ?? 0}</span>
+                </div>
+              </div>
+
+              <div className="flex h-[34px] items-center justify-between px-4 sm:px-6">
+                <span className="truncate font-display text-xs font-bold uppercase tracking-wider text-emerald-50 sm:text-sm">
+                  {meta.popupEvent.dismissalText || meta.popupEvent.sub}
+                </span>
+                <span className="ml-4 shrink-0 font-display text-xs font-bold uppercase tracking-wider text-emerald-100">
+                  {meta.popupEvent.fowText || ''}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        /* Modern Broadcast Lower-Third Scorebug (Full width minus a few px left/right) */
+        <div className="fixed bottom-2 left-3 right-3 z-40 select-none">
         <div
           className="relative flex h-[74px] items-stretch overflow-hidden shadow-[0_12px_36px_rgba(0,0,0,0.65)]"
           style={{
@@ -413,6 +475,7 @@ export function OverlayPage({
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 }
